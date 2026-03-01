@@ -39,34 +39,60 @@ export function setPushEnabled(enabled: boolean): void {
   localStorage.setItem(PUSH_ENABLED_KEY, String(enabled));
 }
 
-/** localStorage に保存するキー（値: { [inboxId]: PushSubscriptionJSON }） */
+/** localStorage に保存するキー（値: { [inboxId]: PushSubscriptionJSON[] }） */
 export const PUSH_STORE_KEY = "web3chat:push-subs";
 
-/** 相手の Push サブスクリプションを localStorage に保存 */
+const MAX_SUBS_PER_PEER = 5;
+
+/** 相手の Push サブスクリプションを localStorage に保存（複数ブラウザ対応） */
 export function storePeerSubscription(
   peerInboxId: string,
   sub: PushSubscriptionJSON,
 ): void {
   try {
     const raw = localStorage.getItem(PUSH_STORE_KEY);
-    const store: Record<string, PushSubscriptionJSON> = raw ? JSON.parse(raw) : {};
-    store[peerInboxId] = sub;
+    const store: Record<string, PushSubscriptionJSON[]> = raw ? JSON.parse(raw) : {};
+    const existing = store[peerInboxId] ?? [];
+    // 同じ endpoint は重複しない
+    const deduped = existing.filter((s) => s.endpoint !== sub.endpoint);
+    store[peerInboxId] = [...deduped, sub].slice(-MAX_SUBS_PER_PEER);
     localStorage.setItem(PUSH_STORE_KEY, JSON.stringify(store));
   } catch {
     // ストレージ書き込み失敗は無視
   }
 }
 
-/** 相手の Push サブスクリプションを取得 */
-export function getPeerSubscription(
+/** 期限切れ（410）になった subscription を削除 */
+export function removePeerSubscription(
   peerInboxId: string,
-): PushSubscriptionJSON | null {
+  endpoint: string,
+): void {
   try {
     const raw = localStorage.getItem(PUSH_STORE_KEY);
-    if (!raw) return null;
-    const store: Record<string, PushSubscriptionJSON> = JSON.parse(raw);
-    return store[peerInboxId] ?? null;
+    if (!raw) return;
+    const store: Record<string, PushSubscriptionJSON[]> = JSON.parse(raw);
+    store[peerInboxId] = (store[peerInboxId] ?? []).filter(
+      (s) => s.endpoint !== endpoint,
+    );
+    localStorage.setItem(PUSH_STORE_KEY, JSON.stringify(store));
   } catch {
-    return null;
+    // ignore
+  }
+}
+
+/** 相手の Push サブスクリプション一覧を取得（複数ブラウザ分） */
+export function getPeerSubscriptions(
+  peerInboxId: string,
+): PushSubscriptionJSON[] {
+  try {
+    const raw = localStorage.getItem(PUSH_STORE_KEY);
+    if (!raw) return [];
+    const store: Record<string, PushSubscriptionJSON[]> = JSON.parse(raw);
+    const val = store[peerInboxId];
+    if (!val) return [];
+    // 旧形式（単一オブジェクト）との互換性
+    return Array.isArray(val) ? val : [val];
+  } catch {
+    return [];
   }
 }

@@ -15,16 +15,20 @@ export interface PushPayload {
   tag?: string;
 }
 
+/**
+ * 1件の subscription に Web Push を送る。
+ * @returns 期限切れ（410）なら true（呼び出し側で削除すること）
+ */
 export async function sendWebPushNotification(
   subscription: PushSubscriptionJSON,
   payload: PushPayload,
-): Promise<void> {
+): Promise<boolean> {
   if (
     !process.env.VAPID_PRIVATE_KEY ||
     !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   ) {
     console.warn("[Push] VAPID keys not configured, skipping push");
-    return;
+    return false;
   }
 
   try {
@@ -32,11 +36,12 @@ export async function sendWebPushNotification(
       subscription as webpush.PushSubscription,
       JSON.stringify(payload),
     );
+    return false;
   } catch (err: unknown) {
     if ((err as { statusCode?: number })?.statusCode === 410) {
-      console.warn("[Push] Subscription expired (410), skipping");
-      return;
+      return true; // expired
     }
     console.error("[Push] sendNotification error:", err);
+    return false;
   }
 }

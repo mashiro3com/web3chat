@@ -18,10 +18,11 @@ import { sendWebPushNotification } from "@/app/actions/push";
 import { useXmtpClient } from "@/hooks/useXmtpClient";
 import {
   buildPushSignal,
-  getPeerSubscription,
+  getPeerSubscriptions,
   getPushEnabled,
   isPushSignal,
   parsePushSignal,
+  removePeerSubscription,
   storePeerSubscription,
 } from "@/lib/push-signal";
 import { SortDirection, isText } from "@xmtp/browser-sdk";
@@ -206,17 +207,29 @@ export function PushProvider({ children }: { children: React.ReactNode }) {
     body?: string,
   ): Promise<void> => {
     if (!getPushEnabled()) return;
-    const sub = getPeerSubscription(peerInboxId);
-    if (!sub) return;
+    const subs = getPeerSubscriptions(peerInboxId);
+    if (subs.length === 0) return;
 
-    await sendWebPushNotification(sub, {
+    const payload = {
       title: "Web3 Chat",
       body: body ?? `${senderName}: 新着メッセージ`,
       url: `/chat/${conversationId}`,
       tag: `msg-${conversationId}`,
-    }).catch((err) => {
-      console.warn("[Push] notifyPeer failed:", err);
-    });
+    };
+
+    // 複数ブラウザ分の subscription に並列送信し、期限切れは削除
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          const expired = await sendWebPushNotification(sub, payload);
+          if (expired && sub.endpoint) {
+            removePeerSubscription(peerInboxId, sub.endpoint);
+          }
+        } catch {
+          // ignore
+        }
+      }),
+    );
   };
 
   return (

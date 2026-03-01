@@ -1,5 +1,25 @@
 "use client";
 
+// XMTP WASM（Rust）が console.log/info/warn を直接呼び出すため、
+// アプリ起動時にフィルタリングして大量ログを抑制する
+if (typeof window !== "undefined") {
+  const isXmtpWasmLog = (args: unknown[]) => {
+    const s = typeof args[0] === "string" ? args[0] : "";
+    return (
+      s.includes("xmtp_") ||
+      s.includes("SES Removing") ||
+      s.includes("bindings_wasm")
+    );
+  };
+  const _log = console.log.bind(console);
+  const _info = console.info.bind(console);
+  const _warn = console.warn.bind(console);
+  console.log = (...a) => { if (!isXmtpWasmLog(a)) _log(...a); };
+  console.info = (...a) => { if (!isXmtpWasmLog(a)) _info(...a); };
+  // WARN は XMTP 内部の "already processed" / "stream closed" だけ抑制
+  console.warn = (...a) => { if (!isXmtpWasmLog(a)) _warn(...a); };
+}
+
 import {
   RainbowKitProvider,
   darkTheme,
