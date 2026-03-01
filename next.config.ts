@@ -30,6 +30,13 @@ const nextConfig: NextConfig = {
     "@xmtp/proto",
   ],
 
+  // WalletConnect は indexedDB 等のブラウザ API を使うため SSR バンドルから除外
+  serverExternalPackages: [
+    "@walletconnect/universal-provider",
+    "@walletconnect/core",
+    "@walletconnect/sign-client",
+  ],
+
   experimental: {
     optimizePackageImports: ["@xmtp/browser-sdk"],
   },
