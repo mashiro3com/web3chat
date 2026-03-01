@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/lib/providers";
-import { Metadata } from "next";
+import { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -30,6 +30,13 @@ const lineSeedJP = localFont({
   ],
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     template: "%s / Web3Chat",
@@ -43,10 +50,6 @@ export const metadata: Metadata = {
     title: "Web3Chat",
     statusBarStyle: "black-translucent",
   },
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-  ],
   icons: {
     apple: "/web3chaticon.png",
   },

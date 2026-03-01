@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
       ? "../static/wasm/[modulehash].wasm"
       : "static/wasm/[modulehash].wasm";
 
+    // Suppress optional-dependency warnings from @metamask/sdk and @wagmi/connectors
+    config.ignoreWarnings = [
+      { module: /@metamask\/sdk/, message: /Can't resolve '@react-native-async-storage/ },
+      { module: /@wagmi\/connectors/, message: /Can't resolve 'porto/ },
+    ];
+
     return config;
   },
 
