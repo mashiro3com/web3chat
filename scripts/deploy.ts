@@ -1,10 +1,10 @@
 import * as dotenv from "dotenv";
-import { createWalletClient, createPublicClient, http } from "viem";
-import { polygonAmoy, polygon } from "viem/chains";
-import { privateKeyToAccount } from "viem/accounts";
 import { readFileSync } from "fs";
-import { resolve, dirname } from "path";
+import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
+import { createPublicClient, createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { polygon, polygonAmoy } from "viem/chains";
 
 dotenv.config({ path: ".env" });
 

@@ -23,7 +23,6 @@ export function useXmtpClient() {
 
   const initializeXmtp = useCallback(async () => {
     if (!walletClient || !address || !isConnected) {
-      console.log('[XMTP] Missing requirements:', { walletClient: !!walletClient, address, isConnected })
       return
     }
 
@@ -31,16 +30,12 @@ export function useXmtpClient() {
       setLoading(true)
       setError(null)
 
-      console.log('[XMTP Hook] Starting initialization...')
-
       const xmtpClient = await Promise.race([
         initXMTP(walletClient),
         new Promise((_, reject) =>
           setTimeout(() => reject(new Error('初期化が90秒でタイムアウトしました')), 90000)
         ),
       ])
-
-      console.log('[XMTP Hook] ✅ Initialization complete')
 
       setClient(xmtpClient as any)
       setConnected(true)

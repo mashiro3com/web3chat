@@ -1,6 +1,6 @@
 # PLAN.md — プロジェクト全体状況
 
-最終更新: 2026-03-02
+最終更新: 2026-03-03
 
 ---
 
@@ -59,7 +59,13 @@
 `maxPriorityFeePerGas: parseGwei("30"), maxFeePerGas: parseGwei("300")` に更新済み。
 デプロイ時の実測値 144 gwei に対して余裕を持たせた設定。
 
-#### 3. Vercel 環境変数の設定
+#### ~~3. Vercel 環境変数の設定~~ ✅ 完了（ビルド成功・talk.mashiro3.com デプロイ済み）
+
+#### ~~3b. Vercel ビルドエラー修正~~ ✅ 完了
+- `themeColor` を `viewport` export に移動
+- webpack optional-dep 警告を `ignoreWarnings` で抑制
+
+#### 旧3. Vercel 環境変数の設定（参考）
 
 実際のコードで使われている変数名（PLAN.md 旧版と一部異なる）:
 
@@ -128,19 +134,9 @@ YouTube・Niconico の iframe、IPFS ゲートウェイ画像を許可する CSP
 }
 ```
 
-#### 7. `themeColor` を `viewport` export に移動
+#### ~~7. `themeColor` を `viewport` export に移動~~ ✅ 完了
 
-`app/layout.tsx` の `metadata` に `themeColor` があるため、ビルド時に Next.js 警告が出る。
-
-```ts
-// app/layout.tsx
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-  ],
-};
-```
+`app/layout.tsx` で `viewport` export に移動済み。
 
 #### 8. Server Action のレート制限
 

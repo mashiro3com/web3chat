@@ -24,7 +24,7 @@ import {
   parsePushSignal,
   storePeerSubscription,
 } from "@/lib/push-signal";
-import { isText } from "@xmtp/browser-sdk";
+import { SortDirection, isText } from "@xmtp/browser-sdk";
 import { createContext, useContext, useEffect, useRef } from "react";
 
 // ─── Context ────────────────────────────────────────────────────────────────
@@ -107,6 +107,31 @@ export function PushProvider({ children }: { children: React.ReactNode }) {
 
       const sub = subscriptionRef.current;
 
+      // 過去メッセージから相手の購読情報を復元（streamAllMessages は新着のみのため）
+      const syncPeerSubscriptionsFromHistory = async () => {
+        try {
+          const convs = await client.conversations.list();
+          for (const conv of convs) {
+            const msgs = await conv.messages({
+              limit: 30n,
+              direction: SortDirection.Descending,
+            });
+            for (const msg of msgs) {
+              if (!isText(msg)) continue;
+              if (msg.senderInboxId === client.inboxId) continue;
+              const text = msg.content as string;
+              if (isPushSignal(text)) {
+                const parsed = parsePushSignal(text);
+                if (parsed) storePeerSubscription(msg.senderInboxId, parsed);
+                break; // この会話の最新シグナルだけ取得
+              }
+            }
+          }
+        } catch (err) {
+          console.warn("[Push] Failed to sync peer subscriptions from history:", err);
+        }
+      };
+
       // 全会話にサブスクリプションを通知（未送信の会話のみ）
       const sendSubToConversations = async () => {
         if (!sub) return;
@@ -123,6 +148,8 @@ export function PushProvider({ children }: { children: React.ReactNode }) {
         }
       };
 
+      // 履歴スキャン → 自分の購読送信 の順で実行
+      await syncPeerSubscriptionsFromHistory();
       await sendSubToConversations();
 
       // 受信シグナルを処理

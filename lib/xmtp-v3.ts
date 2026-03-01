@@ -64,10 +64,6 @@ export async function initXMTP(walletClient: WalletClient) {
 
     currentAddress = address;
 
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[XMTP] Client initialized for ${address} on ${env}`);
-    }
-
     return client;
   } catch (error: any) {
     console.error("[XMTP] Initialization failed:", error);

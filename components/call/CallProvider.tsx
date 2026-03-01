@@ -221,6 +221,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         } else {
           // Different stream → remote screen share
           setRemoteScreenStream(incomingStream);
+          // 相手が画面共有を停止したら remoteScreenStream をクリア
+          ev.track.onended = () => setRemoteScreenStream(null);
         }
       };
 
@@ -237,24 +239,18 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       // 通話中に addTrack されたとき自動再ネゴシエーション
       pc.onnegotiationneeded = async () => {
         const s = useCallStore.getState();
-        console.log("[WebRTC] onnegotiationneeded, phase:", s.phase, "signalingState:", pc.signalingState);
         if (s.phase !== "connected") return;
         if (!s.conversationId || !s.callId || !s.callType) return;
-        if (pc.signalingState !== "stable") {
-          console.warn("[WebRTC] onnegotiationneeded skipped: signalingState=", pc.signalingState);
-          return;
-        }
+        if (pc.signalingState !== "stable") return;
         try {
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
-          console.log("[WebRTC] re-offer created, sending via XMTP...");
           await sendSignal(s.conversationId, {
             type: "call-offer",
             callId: s.callId,
             callType: s.callType,
             sdp: offer.sdp!,
           });
-          console.log("[WebRTC] re-offer sent OK");
         } catch (err) {
           console.error("[WebRTC] onnegotiationneeded error:", err);
         }
@@ -431,43 +427,23 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const stopScreenShare = useCallback(async () => {
     const pc = pcRef.current;
-    const {
-      localScreenStream,
-      callType: cType,
-      localStream,
-      isCameraOff,
-    } = useCallStore.getState();
+    const { localScreenStream } = useCallStore.getState();
 
     if (!localScreenStream) return;
 
     const screenTrack = localScreenStream.getVideoTracks()[0] ?? null;
 
     if (pc && screenTrack) {
-      const videoSender = pc.getSenders().find((s) => s.track === screenTrack);
-
-      if (videoSender) {
-        const cameraTrack = localStream?.getVideoTracks()[0] ?? null;
-        if (cType === "video" && cameraTrack) {
-          // ビデオ通話: カメラトラックを復元
-          cameraTrack.enabled = !isCameraOff;
-          await videoSender.replaceTrack(cameraTrack);
-        } else {
-          // 音声通話でカメラなし: センダーを削除 → onnegotiationneeded で再ネゴ
-          pc.removeTrack(videoSender);
-        }
+      const screenSender = pc.getSenders().find((s) => s.track === screenTrack);
+      if (screenSender) {
+        // removeTrack → onnegotiationneeded で再ネゴ → 受信側 track.onended が発火
+        pc.removeTrack(screenSender);
       }
     }
 
     localScreenStream.getTracks().forEach((t) => t.stop());
     setLocalScreenStream(null);
     setIsScreenSharing(false);
-
-    // ビデオ通話ならカメラも復元
-    if (useCallStore.getState().callType === "video" && localStream) {
-      localStream.getVideoTracks().forEach((t) => {
-        t.enabled = !isCameraOff;
-      });
-    }
   }, [setLocalScreenStream, setIsScreenSharing]);
 
   useEffect(() => {
@@ -491,28 +467,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const screenTrack = screenStream.getVideoTracks()[0];
     if (!screenTrack) return;
 
-    const { callType: cType, localStream } = useCallStore.getState();
-
     // ブラウザの「共有停止」ボタンで自動終了
     screenTrack.addEventListener("ended", () => {
       stopScreenShareRef.current?.();
     });
 
-    // 既存のビデオセンダー（カメラ）を探す
-    const videoSender = pc.getSenders().find((s) => s.track?.kind === "video");
-
-    if (videoSender) {
-      // ビデオ通話: カメラを一時停止し画面トラックと入れ替え（再ネゴ不要）
-      if (localStream) {
-        localStream.getVideoTracks().forEach((t) => {
-          t.enabled = false;
-        });
-      }
-      await videoSender.replaceTrack(screenTrack);
-    } else {
-      // 音声通話: 新規トラックを追加 → onnegotiationneeded で再ネゴ
-      pc.addTrack(screenTrack, screenStream);
-    }
+    // 音声・ビデオ問わず addTrack で新規ストリームとして追加
+    // → onnegotiationneeded が発火して再ネゴシエーション
+    // → 受信側で ontrack が発火し remoteScreenStream が設定される
+    pc.addTrack(screenTrack, screenStream);
 
     setLocalScreenStream(screenStream);
     setIsScreenSharing(true);
@@ -564,7 +527,6 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
               ) {
                 const pc = pcRef.current;
                 if (!pc) break;
-                console.log("[WebRTC] re-offer received, renegotiating...");
                 await pc.setRemoteDescription({
                   type: "offer",
                   sdp: signal.sdp!,
@@ -577,7 +539,6 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
                   callType: signal.callType,
                   sdp: answerDesc.sdp!,
                 });
-                console.log("[WebRTC] re-answer sent OK");
                 break;
               }
 
