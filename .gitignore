@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# hardhat
+/artifacts/
+/cache/
+/typechain-types/
+
+# claude code
+/.claude/
+
+# local notes
+memo.txt
